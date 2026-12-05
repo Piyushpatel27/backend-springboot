@@ -1,0 +1,60 @@
+Day 1: How Java actually runs and how it stores data
+
+##Objectives:
+-What the JVM, JRE, and JDK are, and what happens between javac and output
+-Where variables and objects live (stack vs heap)
+-Why Java is pass-by-value even for objects
+-Why String is immutable and why that matters in production
+-The equals()/hashCode() contract and the bugs it causes
+
+-->Interview questions
+(Fundamental) What is the difference between JDK, JRE, and JVM?
+(Fundamental) Is Java pass-by-value or pass-by-reference? Prove it with an example.
+(Intermediate) Why must you override hashCode when you override equals? What breaks if you don't?
+(Intermediate) Why is String immutable? Name two benefits and one cost.
+(Senior) A HashMap key object is mutated after insertion and get returns null. Explain exactly what happened internally, and how you'd prevent this class of bug in a codebase.
+
+What does this print, and why? String a = "hi"; String b = new String("hi"); System.out.println((a == b) + " " + a.equals(b));
+Where is the Product object stored, and where is the variable p: Product p = new Product(1, "Pen");?
+True or false: if two objects have the same hashCode, they must be equal.
+Q: After void f(int[] arr){
+        arr[0] = 9;
+        arr = new int[]{5};
+        }
+    is called with {1,2}, what is the caller's array?
+
+
+##Real-world problem
+In an e-commerce backend, a Product is used as a key in a HashMap<Product, Integer> that tracks cart quantities.
+A user adds the same product twice and gets two separate entries, and the cart shows the item duplicated.
+The code compiles and no exception is thrown. The cause is a missing equals/hashCode.
+
+
+##First principles
+
+Your code is compiled to bytecode, and the JVM runs it. This is why the same .jar runs on any OS.
+Hello.java --javac--> Hello.class (bytecode) --JVM (class loader → verifier → interpreter/JIT)--> machine code
+
+Memory has two main regions:
+
+STACK (per thread)              HEAP (shared by all threads)
+┌──────────────────┐            ┌───────────────────────────┐
+│ main()           │            │  Product { id=1, "Pen" }  │
+│  int qty = 2     │            │  String "Pen"             │
+│  Product p ──────┼──────────► │  ArrayList [...]          │
+└──────────────────┘            └───────────────────────────┘
+The stack holds method frames, primitives, and references. It is fast and cleaned up automatically when a method returns.
+The heap holds all objects. The garbage collector frees them when no reference points to them.
+A variable like Product p doesn't contain the object. It contains an address of it.
+
+Pass-by-value: when you call update(p), Java copies the reference value. The method can modify the object that both
+references point to. But if it does p = new Product(), only its local copy changes. The caller's p is untouched.
+
+String immutability: a String never changes after creation. Operations like s + "x" create a new object.
+This is what makes Strings safe as HashMap keys, safe to share across threads, and cacheable via the String pool.
+It is also why concatenating in a loop is slow, and StringBuilder is the fix.
+
+equals/hashCode contract:
+If a.equals(b), then a.hashCode() == b.hashCode().
+A HashMap first uses hashCode() to pick a bucket, then equals() to find the exact key.
+The default equals compares references, so two Product objects with the same id are "different" unless you override it.
